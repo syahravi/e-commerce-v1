@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
+import { Nav } from '@/components/nav';
 import './globals.css';
 
 const geistSans = Geist({
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
 	return (
 		<html lang="id" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-			<body className="flex min-h-full flex-col">{children}</body>
+			<body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900">
+				<Nav />
+				<div className="flex flex-1 flex-col">{children}</div>
+			</body>
 		</html>
 	);
 }

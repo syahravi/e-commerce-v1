@@ -40,7 +40,10 @@ export const variants = sqliteTable(
 		createdAt: createdAt(),
 	},
 	(t) => [
-		uniqueIndex('variants_product_name_uq').on(t.productId, t.name),
+		// Unik hanya untuk varian aktif, supaya nama varian yang sudah dihapus bisa dipakai lagi.
+		uniqueIndex('variants_product_name_uq')
+			.on(t.productId, t.name)
+			.where(sql`${t.deletedAt} is null`),
 		check('variants_price_positive', sql`${t.price} > 0`),
 		check('variants_stock_non_negative', sql`${t.stock} >= 0`),
 	],

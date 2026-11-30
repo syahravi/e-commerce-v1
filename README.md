@@ -13,15 +13,14 @@ Dibuat oleh `npm run db:seed`. Link aplikasi live menyusul setelah deploy.
 
 ## Arsitektur
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+| Komponen           | Pilihan                                                |
+| ------------------ | ------------------------------------------------------ |
+| Frontend + Backend | Next.js 16 (App Router, Server Actions), Tailwind v4   |
+| ORM                | Drizzle ORM                                            |
+| Database           | Turso (libSQL/SQLite)                                  |
+| Auth               | Better Auth (email dan password, role `admin`/`buyer`) |
+| Hosting FE + BE    | Vercel Hobby                                           |
+| Hosting DB         | Turso Cloud (free)                                     |
 
 Total harga, validasi status, dan cek stok dilakukan di backend. Stok varian hanya berkurang pada "Simulasi Bayar Berhasil", dalam satu transaksi dengan perubahan status pesanan.
 
@@ -101,4 +100,12 @@ Lokal memakai file SQLite (`file:local.db`), tanpa akun Turso.
 
 ## Skrip
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Skrip                             | Fungsi                               |
+| --------------------------------- | ------------------------------------ |
+| `npm run dev` / `build` / `start` | Next.js                              |
+| `npm run typecheck`               | `tsc --noEmit`                       |
+| `npm run lint`                    | ESLint                               |
+| `npm run format` / `format:check` | Prettier                             |
+| `npm run db:generate`             | Buat migrasi dari `src/db/schema.ts` |
+| `npm run db:migrate`              | Terapkan migrasi                     |
+| `npm run db:seed`                 | Isi akun demo dan data contoh        |

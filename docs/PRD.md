@@ -90,12 +90,12 @@ order_items(id, order_id FK, variant_id FK, product_name, variant_name, unit_pri
 
 ## 7. Keputusan yang sudah diambil
 
-| Hal            | Keputusan                                                                |
-| -------------- | ------------------------------------------------------------------------ |
-| Framework      | Next.js 16 (App Router), Server Actions dan Route Handlers; tanpa Hono   |
-| ORM / DB       | Drizzle ORM + Turso (libSQL), akses lewat `@libsql/client`               |
-| Auth           | Better Auth, email dan password, role `admin` / `buyer`                  |
-| Hosting        | Vercel Hobby (FE + BE satu deployment), Turso Cloud free (DB)            |
-| Transaksi stok | `db.transaction` dengan statement tulis pertama; `behavior: 'immediate'` |
+| Hal            | Keputusan                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Framework      | Next.js 16 (App Router), Server Actions dan Route Handlers; tanpa Hono                                                   |
+| ORM / DB       | Drizzle ORM + Turso (libSQL), akses lewat `@libsql/client`                                                               |
+| Auth           | Better Auth, email dan password, role `admin` / `buyer`                                                                  |
+| Hosting        | Vercel Hobby (FE + BE satu deployment), Turso Cloud free (DB)                                                            |
+| Transaksi stok | `db.transaction` dengan statement tulis pertama (Drizzle libSQL membuka transaksi `deferred` dan mengabaikan `behavior`) |
 
-Hal yang perlu dibuktikan dengan tes, bukan diasumsikan: driver libSQL meneruskan `behavior: 'immediate'`, foreign key aktif di Turso, dan dua pembayaran paralel hanya memotong stok sekali.
+Sudah dibuktikan dengan tes lokal (`tests/orders.test.ts`, SQLite file): dua pembayaran paralel hanya memotong stok sekali dan tidak ada potongan parsial. Belum dibuktikan di Turso Cloud: foreign key aktif dan perilaku konkurensi di sana.

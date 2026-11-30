@@ -22,7 +22,24 @@ Dibuat oleh `npm run db:seed`. Link aplikasi live menyusul setelah deploy.
 | Hosting FE + BE    | Vercel Hobby                                           |
 | Hosting DB         | Turso Cloud (free)                                     |
 
-Total harga, validasi status, dan cek stok dilakukan di backend. Stok varian hanya berkurang pada "Simulasi Bayar Berhasil", dalam satu transaksi dengan perubahan status pesanan.
+Total harga, validasi status, dan cek stok dilakukan di backend (`src/server/*`). Stok varian hanya berkurang pada "Simulasi Bayar Berhasil", dalam satu transaksi dengan perubahan status pesanan.
+
+## Fitur
+
+| Peran   | Halaman                                                                                                        |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| Publik  | `/` katalog, `/produk/[id]` detail dan pilihan varian, `/masuk`, `/daftar`                                     |
+| Pembeli | `/keranjang` (ubah jumlah, hapus, checkout), `/pesanan`, `/pesanan/[id]` (Simulasi Bayar Berhasil / Batalkan)  |
+| Admin   | `/admin` daftar produk, `/admin/produk/baru`, `/admin/produk/[id]/ubah` (produk dengan satu atau lebih varian) |
+
+Aturan yang dijaga di backend dan diuji (`npm test`, 19 tes):
+
+- Harga dan stok hanya ada di varian; produk tanpa varian, stok negatif, dan harga 0 ditolak.
+- Checkout membuat pesanan `pending` dan tidak mengubah stok. Total dihitung dari harga di database, dan nama serta harga di-snapshot ke item pesanan.
+- Bayar: status `pending` menjadi `paid` dan stok tiap varian dipotong dalam satu transaksi. Jika stok satu varian kurang, seluruh transaksi di-rollback (tidak ada potongan parsial) dan pesan error menyebut varian, stok tersisa, dan jumlah diminta.
+- Dua pembayaran paralel untuk stok terakhir: tepat satu yang berhasil. Bayar dua kali untuk pesanan yang sama hanya memotong stok sekali.
+- Pesanan yang sudah dibayar atau dibatalkan tidak bisa diubah lagi. Pembeli tidak bisa melihat atau mengubah pesanan dan keranjang milik orang lain.
+- Halaman dan Server Action Admin menolak Pembeli dan tamu; role dicek di server, bukan hanya di `proxy.ts`.
 
 ## ERD
 
@@ -92,20 +109,36 @@ Tabel `session`, `account`, dan `verification` dikelola Better Auth (`src/db/aut
 ```bash
 npm install
 cp .env.example .env       # isi BETTER_AUTH_SECRET (openssl rand -base64 32)
-npm run db:migrate
+npm run db:setup           # migrasi + seed (akun demo dan 3 produk)
 npm run dev
 ```
 
 Lokal memakai file SQLite (`file:local.db`), tanpa akun Turso.
 
+## Deploy (Vercel + Turso)
+
+1. Buat database libSQL di Turso (bukan engine "Turso" baru; proyek memakai `@libsql/client`). Catat URL `libsql://...` dan buat token database.
+2. Migrasi dan seed dari mesin lokal. Env di shell menang atas `.env`, jadi `.env` lokal tidak perlu diubah:
+
+   ```bash
+   TURSO_DATABASE_URL=libsql://<db>-<org>.turso.io TURSO_AUTH_TOKEN=<token> npm run db:setup
+   ```
+
+   Seed idempoten: aman dijalankan ulang. Jalankan `db:migrate` lagi setiap ada migrasi baru di `drizzle/`.
+
+3. Di Vercel, isi env var sebelum deploy: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BETTER_AUTH_SECRET`, dan `BETTER_AUTH_URL` (URL produksi, `https://...`). Host deployment Vercel (`VERCEL_URL`, branch, dan domain produksi) otomatis dipercaya sebagai origin.
+4. Pastikan **Deployment Protection / Vercel Authentication dimatikan** untuk deployment yang diuji, supaya aplikasi bisa dibuka tanpa login Vercel.
+
 ## Skrip
 
-| Skrip                             | Fungsi                               |
-| --------------------------------- | ------------------------------------ |
-| `npm run dev` / `build` / `start` | Next.js                              |
-| `npm run typecheck`               | `tsc --noEmit`                       |
-| `npm run lint`                    | ESLint                               |
-| `npm run format` / `format:check` | Prettier                             |
-| `npm run db:generate`             | Buat migrasi dari `src/db/schema.ts` |
-| `npm run db:migrate`              | Terapkan migrasi                     |
-| `npm run db:seed`                 | Isi akun demo dan data contoh        |
+| Skrip                             | Fungsi                                          |
+| --------------------------------- | ----------------------------------------------- |
+| `npm run dev` / `build` / `start` | Next.js                                         |
+| `npm test`                        | Tes aturan bisnis (node:test, SQLite sementara) |
+| `npm run typecheck`               | `tsc --noEmit`                                  |
+| `npm run lint`                    | ESLint                                          |
+| `npm run format` / `format:check` | Prettier                                        |
+| `npm run db:generate`             | Buat migrasi dari `src/db/schema.ts`            |
+| `npm run db:migrate`              | Terapkan migrasi                                |
+| `npm run db:seed`                 | Isi akun demo dan data contoh (idempoten)       |
+| `npm run db:setup`                | `db:migrate` lalu `db:seed`                     |

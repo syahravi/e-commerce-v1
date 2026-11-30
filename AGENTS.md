@@ -9,17 +9,19 @@ Semua perintah lewat `rtk`.
 - `rtk npm run dev`: dev server (butuh `.env`, salin dari `.env.example`; lokal memakai `file:local.db`)
 - `rtk npm run build`, `rtk npm run start`
 - `rtk npm run typecheck`, `rtk npm run lint`, `rtk npm run format:check` (`rtk npm run format` untuk menulis)
-- `rtk npm run db:generate` (buat migrasi dari `src/db/schema.ts`), `rtk npm run db:migrate`, `rtk npm run db:seed`
+- `rtk npm run db:generate` (buat migrasi dari `src/db/schema.ts`), `rtk npm run db:migrate`, `rtk npm run db:seed`, `rtk npm run db:setup` (migrate + seed), `rtk npm test` (node:test, DB SQLite sementara per file)
+- Migrasi dan seed ke Turso: set `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` di shell (env shell menang atas `.env`), lalu `rtk npm run db:setup`. Seed idempoten.
 - Stack: Next.js 16 (App Router), Drizzle ORM + libSQL (Turso), Better Auth, Tailwind v4. Tidak memakai Hono; mutasi lewat Server Actions dan Route Handlers.
 - Tabel Better Auth ada di `src/db/auth-schema.ts` (dihasilkan CLI; regenerasi dengan `npx @better-auth/cli generate` bila konfigurasi `src/lib/auth.ts` berubah). Tabel domain di `src/db/schema.ts`.
 - npm 11 memblokir install script: `esbuild` sudah disetujui di `allowScripts`. Paket baru dengan install script perlu `npm approve-scripts <pkg>` lalu `npm rebuild <pkg>`.
-- Cache Components dan Partial Prefetching aktif (default template). Halaman yang membaca sesi atau `cookies()` harus di dalam `<Suspense>`; baca `node_modules/next/dist/docs/01-app/02-guides/authentication-with-cache-components.md` sebelum menulis halaman terautentikasi.
+- Cache Components dan Partial Prefetching sengaja dimatikan di `next.config.ts` (default template menyalakannya): halaman membaca DB dan sesi di setiap request, dan dengan Cache Components kueri DB tanpa API request ikut di-prerender saat build sehingga datanya membeku. Jangan menyalakannya tanpa mengaudit setiap halaman.
+- Layer server ada di `src/server/*` (products, catalog, cart, orders; validasi zod di `schemas.ts`, galat aman-tampil lewat `AppError`). UI hanya memanggil layer ini; Server Action selalu mulai dengan `requireRole(...)` dan mengambil `userId` dari sesi.
 
 ## Batas produk (jangan dilanggar)
 
 - Total harga, validasi status, dan cek stok hanya di backend.
 - Stok varian hanya berkurang saat "Simulasi Bayar Berhasil". Checkout tidak mereservasi stok.
-- Pembayaran dalam satu transaksi: statement pertama `UPDATE orders SET status='paid' ... WHERE status='pending'`, lalu `UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?` per item; nol baris berarti rollback dan error informatif.
+- Pembayaran dalam satu transaksi (`payOrder` di `src/server/orders.ts`): statement pertama `UPDATE orders SET status='paid' ... WHERE status='pending'`, lalu `UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?` per item; nol baris berarti rollback dan error informatif. Drizzle (libSQL) membuka transaksi `deferred` dan mengabaikan `behavior`, jadi setiap `writeTransaction` WAJIB dimulai dengan statement tulis.
 - Status hanya `pending` → `paid` atau `pending` → `cancelled`. Bayar dua kali, bayar pesanan batal, dan batal pesanan terbayar ditolak.
 - Pengecekan role admin di Route Handler dan Server Action, bukan hanya di middleware/`proxy.ts`. Query keranjang dan pesanan selalu memfilter `userId` dari sesi.
 - Uang disimpan sebagai integer rupiah. Harga dan nama di `order_items` adalah snapshot.
